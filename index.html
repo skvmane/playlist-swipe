@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Playlist Swipe — чистка плейлиста</title>
 <style>
   :root {
@@ -191,6 +191,45 @@
     .link-btn { font-size: 12px; }
     #plName { max-width: 45vw; display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
   }
+  /* ===== Компоновка под телефон: всё в одном экране, без горизонтальной прокрутки ===== */
+  html, body { overflow-x: hidden; max-width: 100%; -webkit-text-size-adjust: 100%; }
+  .ambient { inset: 0; overflow: hidden; }
+  .ambient .layer { inset: -15%; }
+  header, main { min-width: 0; }
+  header .row { flex-wrap: nowrap; gap: 4px; }
+  .link-btn { white-space: nowrap; padding: 4px 6px; }
+  .meta { min-width: 0; }
+  .meta > div:first-child { min-width: 0; overflow: hidden; }
+  #plName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stats { white-space: nowrap; flex: none; }
+  body.swiping { height: 100dvh; overflow: hidden; }
+  body.swiping main { flex: 1 1 auto; min-height: 0; }
+  #swipeView { min-height: 0; }
+  #swipeView .deck { flex: 1 1 0; min-height: 180px; height: auto; }
+  @media (hover: none), (max-width: 480px) {
+    input[type=text], select { font-size: 16px; } /* иначе iOS приближает страницу при касании */
+  }
+  @media (max-width: 480px) {
+    header { padding: calc(8px + env(safe-area-inset-top)) 14px 0; }
+    main { padding: 8px 14px calc(10px + env(safe-area-inset-bottom)); }
+    .meta { margin-bottom: 8px; }
+    .card .info { padding: 16px; }
+    .card .title { font-size: 20px; }
+    .card .artist { font-size: 15px; }
+    .card .open { top: 10px; right: 10px; font-size: 11px; padding: 5px 9px; }
+    .progress { margin-top: 10px; }
+    .controls { gap: 10px; margin-top: 8px; }
+    .cbtn.big { width: 60px; height: 60px; font-size: 24px; }
+    .cbtn.small { width: 42px; height: 42px; font-size: 16px; }
+    .cbtn.nope .ic { font-size: 20px; }
+    .settings { margin-top: 8px; font-size: 12px; }
+    .settings select { padding: 4px 6px; }
+  }
+  @media (max-width: 480px) and (max-height: 700px) {
+    .cbtn.big { width: 54px; height: 54px; font-size: 22px; }
+    .cbtn.small { width: 40px; height: 40px; }
+    .settings { margin-top: 6px; }
+  }
 </style>
 </head>
 <body>
@@ -313,6 +352,7 @@
   const views = ['setupView', 'playlistView', 'swipeView', 'doneView'];
   function show(view) {
     views.forEach(v => $(v).classList.toggle('hidden', v !== view));
+    document.body.classList.toggle('swiping', view === 'swipeView');
     const authed = view !== 'setupView';
     $('logoutBtn').classList.toggle('hidden', !authed);
     $('changePlaylistBtn').classList.toggle('hidden', !(view === 'swipeView' || view === 'doneView'));
