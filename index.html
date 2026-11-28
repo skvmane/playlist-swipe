@@ -427,6 +427,99 @@
   const getLiked = () => new Set(LS.get(likedKey(), []));
   const saveLiked = s => LS.set(likedKey(), [...s]);
 
+  // ---------- Синхронизация прогресса через Spotify ----------
+  // Для каждого чистимого плейлиста создаётся приватный служебный плейлист,
+  // куда складываются оставленные (лайкнутые) треки. Исходный плейлист при этом не меняется.
+  const PROGRESS_TAG = 'psw:';
+  let progressId = null;   // id служебного плейлиста для текущего playlist
+  let syncOk = false;
+
+  async function fetchItemUris(id) {
+    const uris = [];
+    let next = '/playlists/' + id + '/items?limit=50&offset=0';
+    while (next) {
+      const page = await api(next);
+      (page.items || []).forEach(row => {
+        const t = (row.item && typeof row.item === 'object') ? row.item : (row.track && typeof row.track === 'object' ? row.track : null);
+        if (t && t.uri) uris.push(t.uri);
+      });
+      next = page.next;
+    }
+    return uris;
+  }
+  async function findProgressPlaylist(srcId) {
+    const cached = LS.get('progress:' + srcId);
+    if (cached) {
+      try { const m = await api('/playlists/' + cached); if (m && (m.description || '').includes(PROGRESS_TAG + srcId)) return cached; } catch {}
+    }
+    let next = '/me/playlists?limit=50';
+    while (next) {
+      const page = await api(next);
+      const hit = (page.items || []).find(pl => pl && (pl.description || '').includes(PROGRESS_TAG + srcId) && (!me || !pl.owner || pl.owner.id === me.id));
+      if (hit) { LS.set('progress:' + srcId, hit.id); return hit.id; }
+      next = page.next;
+    }
+    return null;
+  }
+  async function createProgressPlaylist(srcId, srcName) {
+    const pl = await api('/me/playlists', { method: 'POST', body: {
+      name: 'Playlist Swipe · ' + srcName,
+      public: false,
+      description: 'Служебный плейлист Playlist Swipe: треки, которые вы оставили. Не удаляйте — здесь хранится прогресс. ' + PROGRESS_TAG + srcId
+    } });
+    LS.set('progress:' + srcId, pl.id);
+    return pl.id;
+  }
+  async function addUris(id, uris) {
+    for (let i = 0; i < uris.length; i += 100) {
+      await api('/playlists/' + id + '/items', { method: 'POST', body: { uris: uris.slice(i, i + 100) } });
+    }
+  }
+  async function removeUris(id, uris) {
+    for (let i = 0; i < uris.length; i += 100) {
+      const chunk = uris.slice(i, i + 100).map(uri => ({ uri }));
+      try { await api('/playlists/' + id + '/items', { method: 'DELETE', body: { items: chunk } }); }
+      catch (e) { if (e.status === 400) await api('/playlists/' + id + '/items', { method: 'DELETE', body: { tracks: chunk } }); else throw e; }
+    }
+  }
+  // Загружает прогресс из Spotify и объединяет с локальным; возвращает Set оставленных треков
+  async function syncProgress(srcId, srcName, srcUris) {
+    const local = getLiked();
+    syncOk = false;
+    try {
+      progressId = await findProgressPlaylist(srcId);
+      let remote = [];
+      if (progressId) remote = await fetchItemUris(progressId);
+      const remoteSet = new Set(remote);
+      const srcSet = new Set(srcUris);
+      // локальные лайки, которых ещё нет в Spotify (например, сделанные офлайн), досылаем
+      const missing = [...local].filter(u => !remoteSet.has(u) && srcSet.has(u));
+      if (missing.length) {
+        if (!progressId) progressId = await createProgressPlaylist(srcId, srcName);
+        await addUris(progressId, missing);
+      }
+      const merged = new Set([...remote, ...local]);
+      saveLiked(merged);
+      syncOk = true;
+      return merged;
+    } catch (e) {
+      console.warn('progress sync failed', e);
+      toast('Прогресс не синхронизировался со Spotify — сохраняю только на этом устройстве', true, 4500);
+      return local;
+    }
+  }
+  async function pushLike(uri) {
+    if (!syncOk) return;
+    try {
+      if (!progressId) progressId = await createProgressPlaylist(playlist.id, playlist.name);
+      await addUris(progressId, [uri]);
+    } catch (e) { console.warn(e); toast('Лайк сохранён только на этом устройстве', true); }
+  }
+  async function pullLike(uri) {
+    if (!syncOk || !progressId) return;
+    try { await removeUris(progressId, [uri]); } catch (e) { console.warn(e); }
+  }
+
   function parsePlaylistId(s) {
     s = (s || '').trim();
     let m = s.match(/playlist[/:]([A-Za-z0-9]{10,})/);
@@ -847,7 +940,7 @@
       history.push({ action, track: t });
       toast('Удалено: ' + t.name + (t.positions.length > 1 ? ` (все ${t.positions.length} копии)` : ''));
     } else if (action === 'like') {
-      const liked = getLiked(); liked.add(t.uri); saveLiked(liked);
+      const liked = getLiked(); liked.add(t.uri); saveLiked(liked); pushLike(t.uri);
       kept++; deck.shift();
       history.push({ action, track: t });
     } else if (action === 'skip') {
@@ -888,7 +981,7 @@
       enterMode = 'return-left';
       toast('Вернул в плейлист: ' + t.name);
     } else if (h.action === 'like') {
-      const liked = getLiked(); liked.delete(t.uri); saveLiked(liked);
+      const liked = getLiked(); liked.delete(t.uri); saveLiked(liked); pullLike(t.uri);
       kept--; deck.unshift(t); enterMode = 'return-right';
     } else if (h.action === 'skip') {
       const i = deck.lastIndexOf(t); if (i >= 0) deck.splice(i, 1);
@@ -907,7 +1000,8 @@
       const pl = await loadPlaylist(id);
       playlist = { id: pl.id, name: pl.name };
       allTracks = pl.tracks;
-      const liked = getLiked();
+      $('loadPlaylistBtn').textContent = 'Загружаю прогресс…';
+      const liked = await syncProgress(pl.id, pl.name, allTracks.map(t => t.uri));
       // Повторы одного трека показываем одной карточкой (Spotify при удалении убирает все копии)
       const byUri = new Map();
       allTracks.forEach(t => {
@@ -942,6 +1036,7 @@
     const last = LS.get('lastPlaylist');
     if (last && !$('playlistInput').value) $('playlistInput').value = 'https://open.spotify.com/playlist/' + last;
     if (soundMode === 'browser') initPlayer(); else setStatus('');
+    if (last && me) openPlaylist(last); // продолжаем с того места, где остановились
   }
 
   // ---------- Events ----------
@@ -968,7 +1063,13 @@
   $('soundSelect').onchange = () => setSoundMode($('soundSelect').value);
   $('startSelect').onchange = () => { LS.set('startMode', $('startSelect').value); currentUri = null; playTop(); };
   $('anotherBtn').onclick = $('changePlaylistBtn').onclick = () => { stopPlayback(); show('playlistView'); };
-  $('resetLikesBtn').onclick = () => { LS.del(likedKey()); openPlaylist(playlist.id); };
+  $('resetLikesBtn').onclick = async () => {
+    if (!confirm('Снова показать все оставленные треки этого плейлиста? Прогресс лайков будет сброшен.')) return;
+    const all = [...getLiked()];
+    LS.del(likedKey());
+    if (progressId) { try { await api('/playlists/' + progressId + '/items', { method: 'PUT', body: { uris: [] } }); } catch { try { await removeUris(progressId, all); } catch {} } }
+    openPlaylist(playlist.id);
+  };
   $('logoutBtn').onclick = () => { stopPlayback(); LS.del('token'); if (player) player.disconnect(); location.href = REDIRECT_URI; };
 
   document.addEventListener('keydown', e => {
