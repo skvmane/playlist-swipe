@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Playlist Swipe — чистка плейлиста</title>
+<title>Keep or Skip — чистка плейлиста</title>
 <style>
   :root {
     --bg: #0f0f12; --panel: #1a1a20; --text: #f2f2f5; --muted: #9a9aa6;
@@ -252,7 +252,7 @@
 </svg>
 <div class="ambient"><div class="layer" id="amb0"></div><div class="layer" id="amb1"></div></div>
 <header>
-  <h1><svg class="ic"><use href="#i-spotify"/></svg><span style="color:var(--text)">Playlist</span> <span>Swipe</span></h1>
+  <h1><svg class="ic"><use href="#i-spotify"/></svg><span style="color:var(--text)">Keep</span> <span style="color:var(--muted);font-weight:600">or</span> <span>Skip</span></h1>
   <div class="row">
     <button class="link-btn hidden" id="changePlaylistBtn">Другой плейлист</button>
     <button class="link-btn hidden" id="logoutBtn"><svg class="ic-inline"><use href="#i-exit"/></svg>Выйти</button>
@@ -506,9 +506,9 @@
   }
   async function createProgressPlaylist(srcId, srcName) {
     const pl = await api('/me/playlists', { method: 'POST', body: {
-      name: 'Playlist Swipe · ' + srcName,
+      name: 'Keep or Skip · ' + srcName,
       public: false,
-      description: 'Служебный плейлист Playlist Swipe: треки, которые вы оставили. Не удаляйте — здесь хранится прогресс. ' + PROGRESS_TAG + srcId
+      description: 'Служебный плейлист Keep or Skip: треки, которые вы оставили. Не удаляйте — здесь хранится прогресс. ' + PROGRESS_TAG + srcId
     } });
     LS.set('progress:' + srcId, pl.id);
     return pl.id;
@@ -619,7 +619,7 @@
     setStatus('плеер загружается…');
     window.onSpotifyWebPlaybackSDKReady = () => {
       player = new Spotify.Player({
-        name: 'Playlist Swipe',
+        name: 'Keep or Skip',
         getOAuthToken: cb => getToken().then(cb).catch(() => {}),
         volume: 0.8
       });
@@ -662,7 +662,7 @@
   // --- режим «в приложении Spotify» ---
   async function pickAppDevice() {
     const data = await api('/me/player/devices');
-    const list = ((data && data.devices) || []).filter(d => !d.is_restricted && d.id !== deviceId && d.name !== 'Playlist Swipe');
+    const list = ((data && data.devices) || []).filter(d => !d.is_restricted && d.id !== deviceId && d.name !== 'Keep or Skip' && d.name !== 'Playlist Swipe');
     if (!list.length) return null;
     const pref = IS_MOBILE ? 'Smartphone' : 'Computer';
     const dev = list.find(d => d.is_active) || list.find(d => d.type === pref) || list[0];
