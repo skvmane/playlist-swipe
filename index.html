@@ -230,6 +230,8 @@
     .cbtn.small { width: 40px; height: 40px; }
     .settings { margin-top: 6px; }
   }
+  .shuffle-btn { background: none; border: 1px solid #333; color: var(--muted); border-radius: 999px; padding: 2px 7px; margin-right: 8px; cursor: pointer; font-size: 13px; line-height: 1; vertical-align: middle; transition: color .2s, border-color .2s, background .2s; }
+  .shuffle-btn.on { color: var(--green); border-color: var(--green); background: rgba(29,185,84,.12); }
 </style>
 </head>
 <body>
@@ -245,6 +247,7 @@
   <symbol id="i-spotify" viewBox="0 0 16 16"><path d="M8 0c-4.4 0-8 3.6-8 8s3.6 8 8 8 8-3.6 8-8-3.559-8-8-8zM11.681 11.559c-0.159 0.241-0.441 0.319-0.681 0.159-1.881-1.159-4.241-1.4-7.041-0.759-0.281 0.081-0.519-0.119-0.6-0.359-0.081-0.281 0.119-0.519 0.359-0.6 3.041-0.681 5.681-0.4 7.759 0.881 0.281 0.119 0.322 0.438 0.203 0.678zM12.641 9.359c-0.2 0.281-0.559 0.4-0.841 0.2-2.159-1.319-5.441-1.719-7.959-0.919-0.319 0.081-0.681-0.081-0.759-0.4-0.081-0.319 0.081-0.681 0.4-0.759 2.919-0.881 6.519-0.441 9 1.081 0.238 0.119 0.359 0.519 0.159 0.797zM12.719 7.119c-2.559-1.519-6.841-1.681-9.281-0.919-0.4 0.119-0.8-0.119-0.919-0.481-0.119-0.4 0.119-0.8 0.481-0.919 2.841-0.841 7.519-0.681 10.481 1.081 0.359 0.2 0.481 0.681 0.281 1.041-0.203 0.278-0.681 0.397-1.044 0.197z"></path></symbol>
   <symbol id="i-headphones" viewBox="0 0 16 16"><path d="M4.5 9h-1v7h1c0.275 0 0.5-0.225 0.5-0.5v-6c0-0.275-0.225-0.5-0.5-0.5z"></path><path d="M11.5 9c-0.275 0-0.5 0.225-0.5 0.5v6c0 0.275 0.225 0.5 0.5 0.5h1v-7h-1z"></path><path d="M16 8c0-4.418-3.582-8-8-8s-8 3.582-8 8c0 0.96 0.169 1.88 0.479 2.732-0.304 0.519-0.479 1.123-0.479 1.768 0 1.763 1.304 3.222 3 3.464v-6.928c-0.499 0.071-0.963 0.248-1.371 0.506-0.084-0.417-0.129-0.849-0.129-1.292 0-3.59 2.91-6.5 6.5-6.5s6.5 2.91 6.5 6.5c0 0.442-0.044 0.874-0.128 1.292-0.408-0.259-0.873-0.435-1.372-0.507v6.929c1.696-0.243 3-1.701 3-3.464 0-0.645-0.175-1.249-0.479-1.768 0.31-0.853 0.479-1.773 0.479-2.732z"></path></symbol>
   <symbol id="i-exit" viewBox="0 0 16 16"><path d="M12 10v-2h-5v-2h5v-2l3 3zM11 9v4h-5v3l-6-3v-13h11v5h-1v-4h-8l4 2v9h4v-3z"></path></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 16 16"><path d="M12 11h-1.586l-2.5-2.5 2.5-2.5h1.586v2.5l3.5-3.5-3.5-3.5v2.5h-2c-0.265 0-0.52 0.105-0.707 0.293l-2.793 2.793-2.793-2.793c-0.188-0.188-0.442-0.293-0.707-0.293h-3v2h2.586l2.5 2.5-2.5 2.5h-2.586v2h3c0.265 0 0.52-0.105 0.707-0.293l2.793-2.793 2.793 2.793c0.188 0.188 0.442 0.293 0.707 0.293h2v2.5l3.5-3.5-3.5-3.5v2.5z"></path></symbol>
   <symbol id="i-music" viewBox="0 0 16 16"><path d="M15 0h1v11.5c0 1.381-1.567 2.5-3.5 2.5s-3.5-1.119-3.5-2.5c0-1.381 1.567-2.5 3.5-2.5 0.979 0 1.865 0.287 2.5 0.751v-5.751l-8 1.778v7.722c0 1.381-1.567 2.5-3.5 2.5s-3.5-1.119-3.5-2.5c0-1.381 1.567-2.5 3.5-2.5 0.979 0 1.865 0.287 2.5 0.751v-9.751l9-2z"></path></symbol>
 </svg>
 <div class="ambient"><div class="layer" id="amb0"></div><div class="layer" id="amb1"></div></div>
@@ -286,7 +289,7 @@
   <section class="hidden" id="swipeView" style="display:flex;flex-direction:column;flex:1">
     <div class="meta">
       <div><b id="plName"></b></div>
-      <div class="stats">осталось <b id="leftCount">0</b><span class="k"><svg class="ic-inline"><use href="#i-heart"/></svg> <b id="keptCount">0</b></span><span class="d"><svg class="ic-inline"><use href="#i-cross"/></svg> <b id="delCount">0</b></span></div>
+      <div class="stats"><button class="shuffle-btn" id="shuffleBtn" title="Перемешать / порядок плейлиста"><svg class="ic-inline"><use href="#i-shuffle"/></svg></button>осталось <b id="leftCount">0</b><span class="k"><svg class="ic-inline"><use href="#i-heart"/></svg> <b id="keptCount">0</b></span><span class="d"><svg class="ic-inline"><use href="#i-cross"/></svg> <b id="delCount">0</b></span></div>
     </div>
     <div class="deck" id="deck"></div>
     <div class="progress" id="progressBar"><div id="progressFill"></div></div>
@@ -1032,6 +1035,31 @@
     render();
   }
 
+  // ---------- Порядок: перемешать / как в плейлисте ----------
+  let shuffleOn = LS.get('shuffle', true);
+  function shuffleArr(a, from = 0) {
+    for (let i = a.length - 1; i > from; i--) {
+      const j = from + Math.floor(Math.random() * (i - from + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function renderShuffleBtn() {
+    $('shuffleBtn').classList.toggle('on', shuffleOn);
+    $('shuffleBtn').title = shuffleOn ? 'Порядок: случайный (нажмите — как в плейлисте)' : 'Порядок: как в плейлисте (нажмите — перемешать)';
+  }
+  function toggleShuffle() {
+    shuffleOn = !shuffleOn; LS.set('shuffle', shuffleOn); renderShuffleBtn();
+    if (deck.length > 1) {
+      // текущую карточку оставляем, остальные пересортировываем
+      const rest = deck.slice(1);
+      if (shuffleOn) shuffleArr(rest); else rest.sort((a, b) => a.pos - b.pos);
+      deck = [deck[0], ...rest];
+      render();
+    }
+    toast(shuffleOn ? 'Треки перемешаны' : 'Порядок как в плейлисте');
+  }
+
   // ---------- Flow ----------
   async function openPlaylist(id) {
     $('playlistError').textContent = '';
@@ -1050,6 +1078,7 @@
       });
       const unique = [...byUri.values()];
       deck = unique.filter(t => !liked.has(t.uri));
+      if (shuffleOn) shuffleArr(deck);
       kept = unique.length - deck.length; deleted = 0; history = []; currentUri = null; deletedPositions = [];
       LS.set('lastPlaylist', id);
       $('plName').textContent = pl.name;
@@ -1098,6 +1127,8 @@
   $('undoBtn').onclick = undo;
   $('doneUndoBtn').onclick = undo;
   $('playBtn').onclick = togglePlay;
+  renderShuffleBtn();
+  $('shuffleBtn').onclick = toggleShuffle;
   $('soundSelect').value = soundMode;
   if (IS_MOBILE) { $('soundSelect').querySelector('[value=browser]').disabled = true; document.body.classList.add('mobile'); }
   $('soundSelect').onchange = () => setSoundMode($('soundSelect').value);
